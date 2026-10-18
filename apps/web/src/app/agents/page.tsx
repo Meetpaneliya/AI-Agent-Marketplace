@@ -10,7 +10,7 @@ import Badge from "@/components/ui/Badge";
 import Rating from "@/components/ui/Rating";
 import EmptyState from "@/components/ui/EmptyState";
 import Dropdown from "@/components/ui/Dropdown";
-import { AGENTS_CATALOG } from "@/lib/agents-data";
+import type { AgentItem } from "@/lib/agents-data";
 
 const CATEGORIES = [
   "All",
@@ -51,11 +51,33 @@ function AgentsMarketplaceContent() {
   const initialSearch = searchParams.get("search") || searchParams.get("q") || "";
   const initialCategory = searchParams.get("category") || "All";
 
+  const [allAgents, setAllAgents] = useState<AgentItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedPlatform, setSelectedPlatform] = useState("All Platforms");
   const [selectedPricing, setSelectedPricing] = useState("all");
   const [sortBy, setSortBy] = useState("popular");
+
+  // Fetch only live published agents from database
+  useEffect(() => {
+    fetch("/api/v1/agents")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.data?.agents)) {
+          setAllAgents(data.data.agents);
+        } else {
+          setAllAgents([]);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load live marketplace agents:", err);
+        setAllAgents([]);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
     const q = searchParams.get("search") || searchParams.get("q");
@@ -66,13 +88,13 @@ function AgentsMarketplaceContent() {
 
   // Filtering Logic
   const filteredAgents = useMemo(() => {
-    return AGENTS_CATALOG.filter((agent) => {
+    return allAgents.filter((agent) => {
       // Search
       const matchesSearch =
         searchQuery.trim() === "" ||
         agent.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         agent.tagline.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        agent.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
+        (agent.tags && agent.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase())));
 
       // Category
       const matchesCategory =
@@ -94,7 +116,7 @@ function AgentsMarketplaceContent() {
       if (sortBy === "price_desc") return b.price - a.price;
       return 0;
     });
-  }, [searchQuery, selectedCategory, selectedPlatform, selectedPricing, sortBy]);
+  }, [allAgents, searchQuery, selectedCategory, selectedPlatform, selectedPricing, sortBy]);
 
   // Pagination State for Storefront Catalog
   const [currentPage, setCurrentPage] = useState(1);
@@ -226,7 +248,30 @@ function AgentsMarketplaceContent() {
       </div>
 
       {/* Agents Grid */}
-      {filteredAgents.length > 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div
+              key={i}
+              className="animate-pulse rounded-2xl bg-surface/50 border border-ledger p-6 h-80 flex flex-col justify-between"
+            >
+              <div className="space-y-4">
+                <div className="flex gap-2">
+                  <div className="h-5 bg-panel rounded-full w-24"></div>
+                  <div className="h-5 bg-panel rounded-full w-16"></div>
+                </div>
+                <div className="h-6 bg-panel rounded w-3/4"></div>
+                <div className="h-4 bg-panel rounded w-full"></div>
+                <div className="h-4 bg-panel rounded w-2/3"></div>
+              </div>
+              <div className="pt-4 border-t border-ledger flex items-center justify-between">
+                <div className="h-6 bg-panel rounded w-20"></div>
+                <div className="h-8 bg-panel rounded-xl w-24"></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredAgents.length > 0 ? (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {paginatedAgents.map((agent) => (

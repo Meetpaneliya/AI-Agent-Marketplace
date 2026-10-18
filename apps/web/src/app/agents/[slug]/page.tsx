@@ -2,22 +2,44 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Navbar, Footer } from "@/components/layout";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import Rating from "@/components/ui/Rating";
 import Modal from "@/components/ui/Modal";
-import { AGENTS_CATALOG, AgentItem } from "@/lib/agents-data";
+import Spinner from "@/components/ui/Spinner";
+import EmptyState from "@/components/ui/EmptyState";
+import type { AgentItem } from "@/lib/agents-data";
 
 export default function AgentDetailPage() {
   const params = useParams();
   const slug = params?.slug as string;
 
-  // Find agent or fallback to first
-  const agent: AgentItem =
-    AGENTS_CATALOG.find((a) => a.slug === slug) || AGENTS_CATALOG[0];
+  const [agent, setAgent] = useState<AgentItem | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!slug) return;
+    setLoading(true);
+    fetch(`/api/v1/agents/${slug}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.data?.agent) {
+          setAgent(data.data.agent);
+        } else {
+          setAgent(null);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load agent by slug:", err);
+        setAgent(null);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [slug]);
 
   const [activeTab, setActiveTab] = useState<"overview" | "setup" | "reviews" | "demo">("overview");
   const [purchaseModalOpen, setPurchaseModalOpen] = useState(false);
@@ -55,6 +77,46 @@ export default function AgentDetailPage() {
   const handleCheckout = () => {
     setPurchaseSuccess(true);
   };
+
+  if (loading) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-void flex items-center justify-center py-24 px-4">
+          <div className="flex flex-col items-center gap-4 text-center">
+            <Spinner size="lg" />
+            <p className="text-sm text-text-muted">Loading agent specifications...</p>
+          </div>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
+  if (!agent) {
+    return (
+      <>
+        <Navbar />
+        <main className="min-h-screen bg-void flex items-center justify-center py-24 px-4">
+          <EmptyState
+            icon={
+              <svg className="w-16 h-16 text-text-muted mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            }
+            title="Agent Not Found"
+            description="The requested agent does not exist or has not been approved and published to the marketplace yet."
+            action={
+              <Link href="/agents">
+                <Button variant="primary" size="md">Browse Marketplace Agents</Button>
+              </Link>
+            }
+          />
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   const jsonLdAgent = {
     "@context": "https://schema.org",

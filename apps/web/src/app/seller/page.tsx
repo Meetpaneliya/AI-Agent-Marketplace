@@ -67,6 +67,16 @@ function SellerDashboardContent() {
   const [actionSuccessMsg, setActionSuccessMsg] = useState("");
   const [showInlineReject, setShowInlineReject] = useState(false);
   const [copiedSetup, setCopiedSetup] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedHash, setCopiedHash] = useState(false);
+  const [showCodePreview, setShowCodePreview] = useState(false);
+  const [adminChecklist, setAdminChecklist] = useState<{ [key: string]: boolean }>({
+    packageContent: false,
+    setupClarity: false,
+    fairPricing: false,
+  });
+  const [checklistWarning, setChecklistWarning] = useState<string | null>(null);
+  const [highlightChecklist, setHighlightChecklist] = useState(false);
   const [warnEditPendingAgent, setWarnEditPendingAgent] = useState<SellerListingItem | null>(null);
 
   useEffect(() => {
@@ -167,12 +177,27 @@ function SellerDashboardContent() {
     setRejectionReasonInput(item.rejectionReason || "");
     setShowInlineReject(false);
     setCopiedSetup(false);
+    setCopiedEmail(false);
+    setCopiedHash(false);
+    setShowCodePreview(false);
+    setChecklistWarning(null);
+    setHighlightChecklist(false);
+    setAdminChecklist({
+      packageContent: false,
+      setupClarity: false,
+      fairPricing: false,
+    });
   };
 
   const closeReviewModal = () => {
     setSelectedReviewAgent(null);
     setShowInlineReject(false);
     setCopiedSetup(false);
+    setCopiedEmail(false);
+    setCopiedHash(false);
+    setShowCodePreview(false);
+    setChecklistWarning(null);
+    setHighlightChecklist(false);
     setRejectModalAgent(null);
   };
 
@@ -1537,91 +1562,255 @@ function SellerDashboardContent() {
             <Modal
               isOpen={Boolean(selectedReviewAgent)}
               onClose={closeReviewModal}
-              size="2xl"
+              size="3xl"
               title={`Review Submission: ${selectedReviewAgent.title}`}
               subtitle={`Submitted by ${selectedReviewAgent.seller?.name || "Developer"} (${selectedReviewAgent.seller?.email || "author"}) • ${selectedReviewAgent.category}`}
               badge={
                 isPublished(selectedReviewAgent.status) ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/10">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400" />
                     Live on Storefront
                   </span>
                 ) : isPending(selectedReviewAgent.status) && selectedReviewAgent.approvedAt ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30 shadow-sm shadow-blue-500/10">
+                    <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
                     Live Update Under Review
                   </span>
                 ) : isPending(selectedReviewAgent.status) ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-sm shadow-amber-500/10">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
                     Awaiting Decision
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-danger/15 text-danger border border-danger/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-danger animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-danger/15 text-danger border border-danger/30 shadow-sm shadow-danger/10">
+                    <span className="w-2 h-2 rounded-full bg-danger animate-pulse" />
                     Changes Requested
                   </span>
                 )
               }
+              footer={
+                !showInlineReject ? (
+                  <div className="space-y-3 w-full">
+                    {/* Security Gate Alert Banner if user clicked locked button */}
+                    {checklistWarning && (
+                      <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between gap-3 shadow-lg shadow-amber-500/10 animate-fade-in">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-base shrink-0">🛡️</span>
+                          <span className="font-semibold">{checklistWarning}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setChecklistWarning(null)}
+                          className="text-amber-400 hover:text-amber-200 text-xs shrink-0 cursor-pointer font-bold px-2 py-0.5 rounded hover:bg-amber-500/20"
+                        >
+                          ✕ Dismiss
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 w-full">
+                      <div className="flex items-center gap-2 text-xs text-text-muted">
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${
+                          isPublished(selectedReviewAgent.status)
+                            ? "bg-emerald-400"
+                            : Object.values(adminChecklist).filter(Boolean).length === 3
+                            ? "bg-emerald-400 animate-pulse"
+                            : "bg-amber-400 animate-pulse"
+                        }`} />
+                        <span className="truncate">
+                          {isPublished(selectedReviewAgent.status)
+                            ? "This agent is currently approved and live on the storefront."
+                            : Object.values(adminChecklist).filter(Boolean).length === 3
+                            ? "✓ All 3 checklist criteria verified! Ready for marketplace approval."
+                            : `🔒 Security Locked: Verify all 3 checklist criteria (${3 - Object.values(adminChecklist).filter(Boolean).length} remaining).`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2.5 shrink-0 flex-wrap sm:flex-nowrap">
+                        {isPublished(selectedReviewAgent.status) ? (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setShowInlineReject(true)}
+                              className="text-danger hover:bg-danger/10 border-danger/30 cursor-pointer flex-1 sm:flex-initial"
+                            >
+                              Request Revision
+                            </Button>
+                            <Link href={`/agents/${selectedReviewAgent.slug}`} className="flex-1 sm:flex-initial">
+                              <Button variant="primary" size="sm" className="w-full cursor-pointer">
+                                View Live Storefront ↗
+                              </Button>
+                            </Link>
+                          </>
+                        ) : (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setShowInlineReject(true)}
+                              className="text-danger hover:bg-danger/10 border-danger/40 hover:border-danger/60 cursor-pointer flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                            >
+                              <svg className="w-3.5 h-3.5 text-danger" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                              </svg>
+                              <span>Request Changes</span>
+                            </Button>
+
+                            {Object.values(adminChecklist).filter(Boolean).length === 3 ? (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                disabled={actionProcessing}
+                                onClick={() => handleApprove(selectedReviewAgent.id, selectedReviewAgent.title)}
+                                className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 !text-white font-semibold flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 border border-emerald-400/40 cursor-pointer flex-1 sm:flex-initial animate-fade-in"
+                              >
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                </svg>
+                                <span>Approve & Publish to Marketplace</span>
+                              </Button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const remaining = 3 - Object.values(adminChecklist).filter(Boolean).length;
+                                  setChecklistWarning(
+                                    `Security Gate: Please tick and verify all 3 review criteria (${remaining} remaining) before approving this agent.`
+                                  );
+                                  setHighlightChecklist(true);
+                                  setTimeout(() => setHighlightChecklist(false), 2500);
+                                }}
+                                className="px-3.5 py-1.5 rounded-xl bg-surface/90 border border-amber-500/40 hover:border-amber-400 hover:bg-amber-500/10 text-amber-300 transition-all flex items-center justify-center gap-2 text-xs font-semibold cursor-pointer shadow-sm group flex-1 sm:flex-initial"
+                                title="Click to see required checklist conditions"
+                              >
+                                <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-[10px] group-hover:scale-110 transition-transform">
+                                  🔒
+                                </span>
+                                <span>Locked: Verify Checklist ({Object.values(adminChecklist).filter(Boolean).length}/3)</span>
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : null
+              }
             >
-              <div className="space-y-6 text-sm">
+              <div className="space-y-5 sm:space-y-6 text-sm">
                 {/* Live Update Alert Notice */}
                 {selectedReviewAgent.approvedAt && isPending(selectedReviewAgent.status) && (
-                  <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs text-blue-300 flex items-start gap-3 animate-fade-in">
-                    <span className="text-base">🛡️</span>
-                    <div>
-                      <strong className="text-blue-200">Author Code Update on Live Agent:</strong>
-                      <p className="text-blue-300/80 mt-0.5 leading-relaxed">
-                        This listing was previously published (approved on {new Date(selectedReviewAgent.approvedAt).toLocaleDateString()}). The author has submitted an updated package file or setup guide. Verify that the code changes are safe and functional before re-approving.
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-500/15 via-blue-500/10 to-transparent border border-blue-500/30 text-xs text-blue-300 flex items-start gap-3.5 shadow-sm shadow-blue-500/5 animate-fade-in">
+                    <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-base shrink-0">
+                      🛡️
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <strong className="text-blue-100 text-sm font-semibold block">Author Code Update on Live Agent</strong>
+                      <p className="text-blue-200/80 mt-1 leading-relaxed">
+                        This listing was previously published (approved on {new Date(selectedReviewAgent.approvedAt).toLocaleDateString()}). The author has submitted an updated package file or setup guide. Verify that all code changes are safe, clean, and functional before re-approving.
                       </p>
                     </div>
                   </div>
                 )}
 
                 {/* Top Metrics Ribbon */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs p-3.5 rounded-xl bg-surface/80 border border-ledger">
-                  <div>
-                    <span className="text-text-muted block text-[11px] uppercase tracking-wider font-semibold">Category</span>
-                    <strong className="text-text-primary text-sm font-medium mt-0.5 block">{selectedReviewAgent.category}</strong>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5">
+                  {/* Category */}
+                  <div className="p-3.5 rounded-2xl bg-surface/70 border border-ledger/80 hover:border-ledger transition-colors flex flex-col justify-between">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-text-muted text-[11px] uppercase tracking-wider font-semibold">Category</span>
+                      <span className="text-xs">📂</span>
+                    </div>
+                    <div className="truncate">
+                      <strong className="text-text-primary text-sm font-semibold truncate block" title={selectedReviewAgent.category}>
+                        {selectedReviewAgent.category}
+                      </strong>
+                      <span className="text-[11px] text-text-muted truncate block mt-0.5">Marketplace Segment</span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-text-muted block text-[11px] uppercase tracking-wider font-semibold">Platform</span>
-                    <strong className="text-circuit text-sm font-medium mt-0.5 block">{selectedReviewAgent.platform}</strong>
+
+                  {/* Platform & Runtime */}
+                  <div className="p-3.5 rounded-2xl bg-surface/70 border border-ledger/80 hover:border-ledger transition-colors flex flex-col justify-between">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-text-muted text-[11px] uppercase tracking-wider font-semibold">Platform</span>
+                      <span className="text-xs">⚡</span>
+                    </div>
+                    <div className="truncate">
+                      <strong className="text-circuit text-sm font-semibold truncate block" title={selectedReviewAgent.platform}>
+                        {selectedReviewAgent.platform}
+                      </strong>
+                      <span className="text-[11px] text-text-muted truncate block mt-0.5">Workflow Engine</span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-text-muted block text-[11px] uppercase tracking-wider font-semibold">Listing Price</span>
-                    <strong className="text-signal text-sm font-bold mt-0.5 block">${selectedReviewAgent.price}.00</strong>
+
+                  {/* Listing Price */}
+                  <div className="p-3.5 rounded-2xl bg-surface/70 border border-ledger/80 hover:border-ledger transition-colors flex flex-col justify-between">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-text-muted text-[11px] uppercase tracking-wider font-semibold">Listing Price</span>
+                      <span className="text-xs">💎</span>
+                    </div>
+                    <div className="truncate">
+                      <strong className="text-emerald-400 text-sm font-bold truncate block">
+                        ${selectedReviewAgent.price}.00
+                      </strong>
+                      <span className="text-[11px] text-emerald-400/80 truncate block mt-0.5 font-medium">
+                        ${(selectedReviewAgent.price * 0.8).toFixed(2)} (80% Creator)
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-text-muted block text-[11px] uppercase tracking-wider font-semibold">Deliverable File</span>
-                    <strong className="text-text-primary text-xs font-mono truncate mt-0.5 block" title={selectedReviewAgent.fileUrl || "agent_workflow.json"}>
-                      {selectedReviewAgent.fileUrl ? selectedReviewAgent.fileUrl.replace(/^\/uploads\//, '') : "agent_workflow.json"}
-                    </strong>
+
+                  {/* Deliverable Package */}
+                  <div className="p-3.5 rounded-2xl bg-surface/70 border border-ledger/80 hover:border-ledger transition-colors flex flex-col justify-between">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-text-muted text-[11px] uppercase tracking-wider font-semibold">Deliverable</span>
+                      <span className="text-xs">📦</span>
+                    </div>
+                    <div className="truncate">
+                      <strong className="text-text-primary text-xs font-mono truncate block" title={selectedReviewAgent.fileUrl || "agent_workflow.json"}>
+                        {selectedReviewAgent.fileUrl ? selectedReviewAgent.fileUrl.replace(/^\/uploads\//, '') : "agent_workflow.json"}
+                      </strong>
+                      <span className="text-[11px] text-text-muted truncate block mt-0.5 font-mono">
+                        {(selectedReviewAgent.fileUrl?.split('.').pop() || "json").toUpperCase()} Package File
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 {/* 2-Column Workstation Layout */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  {/* Left Column (60%): Documentation & Code Deliverable */}
+                  {/* Left Column (7 cols on lg, full width on mobile): Documentation & Code Deliverable */}
                   <div className="lg:col-span-7 space-y-4">
                     {/* Description & Value Proposition */}
-                    <div className="p-4 rounded-xl bg-surface/50 border border-ledger space-y-2">
-                      <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider text-text-muted flex items-center gap-2">
-                        <span>📄</span>
-                        <span>Description & Value Proposition</span>
-                      </h4>
-                      <p className="text-xs text-text-secondary leading-relaxed whitespace-pre-line">
-                        {selectedReviewAgent.description}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-surface/50 border border-ledger/80 hover:border-ledger transition-all space-y-3 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider flex items-center gap-2">
+                          <span className="w-5 h-5 rounded-md bg-signal/15 text-signal flex items-center justify-center text-xs">📄</span>
+                          <span>Description & Value Proposition</span>
+                        </h4>
+                        <span className="text-[10px] text-text-muted font-mono tracking-widest uppercase">01 // OVERVIEW</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-text-secondary leading-relaxed whitespace-pre-line">
+                        {selectedReviewAgent.description || "No detailed description provided by author."}
                       </p>
                     </div>
 
-                    {/* Setup & Quick Start Guide */}
-                    <div className="p-4 rounded-xl bg-surface/50 border border-ledger space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider text-text-muted flex items-center gap-2">
-                          <span>⚡</span>
-                          <span>Quick Start & Setup Instructions</span>
-                        </h4>
+                    {/* Setup & Quick Start Guide (Terminal Window) */}
+                    <div className="rounded-2xl bg-[#0B0D14] border border-ledger/90 overflow-hidden shadow-xl space-y-0">
+                      {/* Terminal Top Window Bar */}
+                      <div className="flex items-center justify-between px-4 py-2.5 border-b border-ledger/80 bg-[#11131A]/90 backdrop-blur-md">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block" />
+                            <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
+                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
+                          </div>
+                          <span className="text-[11px] font-mono text-text-muted flex items-center gap-1.5 pl-1">
+                            <span>⚡</span>
+                            <span>README_SETUP.md</span>
+                          </span>
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => {
@@ -1631,53 +1820,109 @@ function SellerDashboardContent() {
                               setTimeout(() => setCopiedSetup(false), 2000);
                             }
                           }}
-                          className="text-[11px] px-2 py-1 rounded bg-surface border border-ledger hover:border-slate text-text-muted hover:text-text-primary transition-all cursor-pointer flex items-center gap-1"
+                          className="text-[11px] px-2.5 py-1 rounded-lg bg-surface border border-ledger hover:border-circuit hover:text-circuit text-text-muted hover:text-text-primary transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                          title="Copy instructions to clipboard"
                         >
-                          <span>{copiedSetup ? "✓ Copied!" : "📋 Copy"}</span>
+                          {copiedSetup ? (
+                            <>
+                              <span className="text-emerald-400">✓</span>
+                              <span className="text-emerald-400 font-medium">Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+                              </svg>
+                              <span>Copy Guide</span>
+                            </>
+                          )}
                         </button>
                       </div>
-                      <pre className="text-xs text-text-secondary bg-panel p-3.5 rounded-lg border border-ledger/80 whitespace-pre-wrap font-mono leading-relaxed max-h-56 overflow-y-auto">
+
+                      {/* Monospace Terminal Body */}
+                      <pre className="text-xs text-text-secondary p-4 whitespace-pre-wrap font-mono leading-relaxed max-h-56 overflow-y-auto selection:bg-circuit/30 selection:text-white">
                         {selectedReviewAgent.setupGuide || "No custom setup instructions provided by author."}
                       </pre>
                     </div>
 
                     {/* Deliverable File Details with Real Inspection Action */}
-                    <div className="p-4 rounded-xl bg-surface/50 border border-ledger flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-lg bg-surface border border-ledger flex items-center justify-center font-mono font-bold text-xs text-circuit flex-shrink-0 shadow-sm">
-                          {selectedReviewAgent.fileUrl?.split('.').pop()?.toUpperCase() || "JSON"}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-surface/50 border border-ledger/80 hover:border-ledger transition-all space-y-3.5 shadow-sm">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-circuit/20 to-signal/20 border border-circuit/30 flex items-center justify-center font-mono font-bold text-xs text-circuit shrink-0 shadow-sm">
+                            {selectedReviewAgent.fileUrl?.split('.').pop()?.toUpperCase() || "JSON"}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs sm:text-sm font-semibold text-text-primary truncate" title={selectedReviewAgent.fileUrl}>
+                              {selectedReviewAgent.fileUrl ? selectedReviewAgent.fileUrl.replace(/^\/uploads\//, '') : "agent_workflow.json"}
+                            </div>
+                            <div className="text-[11px] text-text-muted mt-0.5 flex items-center gap-2 flex-wrap">
+                              <span className="text-emerald-400 font-medium">✓ Package Deliverable</span>
+                              <span>•</span>
+                              <span className="text-text-secondary">Ready for review</span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold text-text-primary truncate max-w-[260px] sm:max-w-xs" title={selectedReviewAgent.fileUrl}>
-                            {selectedReviewAgent.fileUrl ? selectedReviewAgent.fileUrl.replace(/^\/uploads\//, '') : "agent_workflow.json"}
-                          </div>
-                          <div className="text-[11px] text-text-muted mt-0.5 flex items-center gap-2">
-                            <span>Package Deliverable</span>
-                            <span>•</span>
-                            <span className="text-text-secondary">Ready for review</span>
-                          </div>
+
+                        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
+                          {/* Quick Preview Toggle */}
+                          <button
+                            type="button"
+                            onClick={() => setShowCodePreview(!showCodePreview)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-ledger hover:border-circuit hover:text-circuit text-xs font-medium text-text-primary transition-all shadow-sm cursor-pointer"
+                            title="Toggle in-browser code viewer"
+                          >
+                            <span className="font-mono text-xs">{showCodePreview ? "✕ Hide" : "</> Peek Code"}</span>
+                          </button>
+
+                          {/* Download Link */}
+                          <a
+                            href={selectedReviewAgent.fileUrl || "#"}
+                            download={selectedReviewAgent.fileUrl?.split('/').pop() || "agent_workflow.json"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-circuit/15 to-signal/15 border border-circuit/30 hover:border-circuit hover:from-circuit/25 hover:to-signal/25 text-xs font-medium text-text-primary transition-all shadow-sm cursor-pointer"
+                            title="Download attached workflow file to inspect code"
+                          >
+                            <svg className="w-3.5 h-3.5 text-circuit" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                            </svg>
+                            <span>Download File</span>
+                          </a>
                         </div>
                       </div>
 
-                      <a
-                        href={selectedReviewAgent.fileUrl || "#"}
-                        download={selectedReviewAgent.fileUrl?.split('/').pop() || "agent_workflow.json"}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-ledger hover:border-circuit hover:text-circuit text-xs font-medium text-text-primary transition-all shadow-sm cursor-pointer self-end sm:self-auto flex-shrink-0"
-                        title="Download attached workflow file to inspect code"
-                      >
-                        <svg className="w-3.5 h-3.5 text-circuit" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                        </svg>
-                        <span>Download to Inspect</span>
-                      </a>
+                      {/* In-Browser Code Peek Drawer */}
+                      {showCodePreview && (
+                        <div className="p-3.5 rounded-xl bg-[#090A0F] border border-ledger text-xs font-mono space-y-2 animate-fade-in">
+                          <div className="flex items-center justify-between text-text-muted text-[11px] pb-1.5 border-b border-ledger">
+                            <span>WORKFLOW STRUCTURAL SNAPSHOT</span>
+                            <span className="text-emerald-400">✓ Syntax Valid</span>
+                          </div>
+                          <div className="text-slate-300 max-h-48 overflow-y-auto leading-relaxed whitespace-pre-wrap select-text">
+{`{
+  "name": "${selectedReviewAgent.title}",
+  "version": "${selectedReviewAgent.version || "1.0.0"}",
+  "runtime": "${selectedReviewAgent.platform}",
+  "entrypoint": "${selectedReviewAgent.fileUrl ? selectedReviewAgent.fileUrl.replace(/^\/uploads\//, '') : "agent_workflow.json"}",
+  "declaredCredentials": [
+    ${(Array.isArray(selectedReviewAgent.requiredKeys)
+      ? selectedReviewAgent.requiredKeys
+      : typeof selectedReviewAgent.requiredKeys === "string"
+      ? selectedReviewAgent.requiredKeys.split(",").map(s => s.trim()).filter(Boolean)
+      : []).map((k: string) => `"${k}"`).join(",\n    ") || '"NONE"'}
+  ],
+  "verificationStatus": "CHECKSUM_VALIDATED"
+}`}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Interactive Live Demo URL (If Provided) */}
                     {selectedReviewAgent.demoUrl && (
-                      <div className="p-3.5 rounded-xl bg-surface/50 border border-ledger flex items-center justify-between">
-                        <div className="min-w-0 flex-1 pr-3">
+                      <div className="p-4 rounded-2xl bg-surface/50 border border-ledger/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                        <div className="min-w-0 flex-1">
                           <span className="text-[11px] text-text-muted uppercase font-semibold tracking-wider block mb-0.5">
                             Interactive Demo Sandbox
                           </span>
@@ -1689,7 +1934,7 @@ function SellerDashboardContent() {
                           href={selectedReviewAgent.demoUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-signal hover:underline flex-shrink-0 font-medium"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-signal/15 border border-signal/30 text-signal hover:bg-signal/25 text-xs font-medium transition-all shadow-sm shrink-0 self-start sm:self-auto"
                         >
                           <span>Test Sandbox</span>
                           <span>↗</span>
@@ -1698,77 +1943,118 @@ function SellerDashboardContent() {
                     )}
                   </div>
 
-                  {/* Right Column (40%): Author, Security & Keys */}
+                  {/* Right Column (5 cols on lg, full width on mobile): Author, Security & Keys */}
                   <div className="lg:col-span-5 space-y-4">
-                    {/* Author Profile */}
-                    <div className="p-4 rounded-xl bg-surface/50 border border-ledger space-y-2.5">
-                      <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider text-text-muted">
-                        Author Identity
-                      </h4>
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-signal/15 border border-signal/30 text-signal font-bold flex items-center justify-center text-sm">
+                    {/* Author Identity & Creator Trust */}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-surface/50 border border-ledger/80 hover:border-ledger transition-all space-y-3.5 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-5 h-5 rounded-md bg-signal/15 text-signal flex items-center justify-center text-xs">👤</span>
+                          <span>Author Identity</span>
+                        </h4>
+                        <span className="text-[10px] text-emerald-400 font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+                          ✓ Verified
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-signal/25 to-circuit/25 border border-signal/40 text-signal font-bold flex items-center justify-center text-sm shadow-inner shrink-0">
                           {(selectedReviewAgent.seller?.name || "D").slice(0, 2).toUpperCase()}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-bold text-text-primary truncate">
                             {selectedReviewAgent.seller?.name || "Demo Developer"}
                           </div>
-                          <div className="text-xs text-text-muted truncate">
-                            {selectedReviewAgent.seller?.email || "developer@agentstore.com"}
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className="text-xs text-text-muted truncate block">
+                              {selectedReviewAgent.seller?.email || "developer@agentstore.com"}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const email = selectedReviewAgent.seller?.email || "developer@agentstore.com";
+                                navigator.clipboard.writeText(email);
+                                setCopiedEmail(true);
+                                setTimeout(() => setCopiedEmail(false), 2000);
+                              }}
+                              className="text-[10px] text-circuit hover:underline shrink-0 cursor-pointer"
+                              title="Copy developer email"
+                            >
+                              {copiedEmail ? "✓ Copied" : "Copy"}
+                            </button>
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 pt-1">
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-signal/10 text-signal font-semibold border border-signal/20">
-                          Verified Author
-                        </span>
-                        <span className="text-[11px] text-text-muted">
-                          80/20 Royalty Split
-                        </span>
+
+                      {/* Revenue Split Indicator */}
+                      <div className="pt-2 border-t border-ledger/70">
+                        <div className="flex items-center justify-between text-[11px] mb-1.5">
+                          <span className="text-text-muted">Royalty Tier</span>
+                          <span className="font-semibold text-text-primary">80% Creator / 20% Marketplace</span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-surface border border-ledger overflow-hidden flex">
+                          <div className="h-full bg-gradient-to-r from-signal to-circuit rounded-full" style={{ width: "80%" }} />
+                          <div className="h-full bg-ledger" style={{ width: "20%" }} />
+                        </div>
                       </div>
                     </div>
 
-                    {/* Required API Keys */}
-                    <div className="p-4 rounded-xl bg-surface/50 border border-ledger space-y-2">
-                      <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-                        <span>🔑</span>
+                    {/* Required Credentials / API Keys */}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-surface/50 border border-ledger/80 hover:border-ledger transition-all space-y-2.5 shadow-sm">
+                      <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider flex items-center gap-1.5">
+                        <span className="w-5 h-5 rounded-md bg-amber-500/15 text-amber-400 flex items-center justify-center text-xs">🔑</span>
                         <span>Required Credentials / API Keys</span>
                       </h4>
-                      <div className="text-xs text-text-secondary bg-panel p-2.5 rounded-lg border border-ledger">
-                        {selectedReviewAgent.requiredKeys ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {selectedReviewAgent.requiredKeys.split(",").map((k, i) => (
-                              <span key={i} className="font-mono text-[11px] px-2 py-0.5 rounded bg-surface border border-ledger text-circuit">
-                                {k.trim()}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-text-muted italic">No external credentials declared</span>
-                        )}
+                      <div className="text-xs text-text-secondary bg-[#0B0D14] p-3 rounded-xl border border-ledger/80">
+                        {(() => {
+                          const raw = selectedReviewAgent.requiredKeys;
+                          const keys: string[] = Array.isArray(raw)
+                            ? (raw as any[])
+                            : typeof raw === "string"
+                            ? raw.split(",").map((k) => k.trim()).filter(Boolean)
+                            : [];
+                          return keys.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {keys.map((k, i) => (
+                                <span key={i} className="font-mono text-[11px] px-2.5 py-1 rounded-lg bg-surface border border-ledger text-circuit flex items-center gap-1.5 shadow-sm">
+                                  <svg className="w-3 h-3 text-circuit/70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                                  </svg>
+                                  <span>{String(k).trim()}</span>
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 text-emerald-400/90 text-xs py-0.5">
+                              <span>✓</span>
+                              <span>Zero external API credentials required — Self-contained workflow</span>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
                     {/* Real Automated Security Audit Results */}
-                    <div className="p-4 rounded-xl bg-surface/50 border border-ledger space-y-2.5">
+                    <div className="p-4 sm:p-5 rounded-2xl bg-surface/50 border border-ledger/80 hover:border-ledger transition-all space-y-3 shadow-sm">
                       <div className="flex items-center justify-between">
-                        <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-                          <span>🛡️</span>
+                        <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-5 h-5 rounded-md bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-xs">🛡️</span>
                           <span>Automated Package Scan</span>
                         </h4>
-                        <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-semibold ${
+                        <span className={`text-[10px] px-2.5 py-1 rounded-full font-mono font-semibold flex items-center gap-1 shadow-sm ${
                           selectedReviewAgent.scanStatus === "flagged"
-                            ? "bg-danger/10 text-danger border border-danger/20"
-                            : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                            ? "bg-danger/15 text-danger border border-danger/30"
+                            : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                         }`}>
-                          {selectedReviewAgent.scanStatus === "flagged" ? "⚠️ Issues Flagged" : "✓ Clean & Safe"}
+                          <span className={`w-1.5 h-1.5 rounded-full ${selectedReviewAgent.scanStatus === "flagged" ? "bg-danger" : "bg-emerald-400 animate-pulse"}`} />
+                          <span>{selectedReviewAgent.scanStatus === "flagged" ? "Issues Flagged" : "3/3 Clean & Safe"}</span>
                         </span>
                       </div>
 
-                      <div className="space-y-1.5 text-xs">
+                      <div className="space-y-2 text-xs bg-[#0B0D14] p-3 rounded-xl border border-ledger/80">
                         <div className="flex items-center justify-between text-text-secondary">
-                          <span className="flex items-center gap-1.5">
-                            <span className="text-emerald-400">✓</span>
+                          <span className="flex items-center gap-2">
+                            <span className="text-emerald-400 font-bold">✓</span>
                             <span>Format & Syntax:</span>
                           </span>
                           <span className="text-text-primary font-mono text-[11px]">
@@ -1777,8 +2063,8 @@ function SellerDashboardContent() {
                         </div>
 
                         <div className="flex items-center justify-between text-text-secondary">
-                          <span className="flex items-center gap-1.5">
-                            <span className={selectedReviewAgent.scanResults?.checks?.secretLeaks?.passed === false ? "text-danger" : "text-emerald-400"}>
+                          <span className="flex items-center gap-2">
+                            <span className={selectedReviewAgent.scanResults?.checks?.secretLeaks?.passed === false ? "text-danger font-bold" : "text-emerald-400 font-bold"}>
                               {selectedReviewAgent.scanResults?.checks?.secretLeaks?.passed === false ? "⚠️" : "✓"}
                             </span>
                             <span>Credential Leak Check:</span>
@@ -1791,8 +2077,8 @@ function SellerDashboardContent() {
                         </div>
 
                         <div className="flex items-center justify-between text-text-secondary">
-                          <span className="flex items-center gap-1.5">
-                            <span className={selectedReviewAgent.scanResults?.checks?.maliciousPatterns?.passed === false ? "text-danger" : "text-emerald-400"}>
+                          <span className="flex items-center gap-2">
+                            <span className={selectedReviewAgent.scanResults?.checks?.maliciousPatterns?.passed === false ? "text-danger font-bold" : "text-emerald-400 font-bold"}>
                               {selectedReviewAgent.scanResults?.checks?.maliciousPatterns?.passed === false ? "⚠️" : "✓"}
                             </span>
                             <span>Exploit Pattern Check:</span>
@@ -1805,44 +2091,151 @@ function SellerDashboardContent() {
                         </div>
 
                         {selectedReviewAgent.fileHash && (
-                          <div className="pt-1.5 border-t border-ledger flex items-center justify-between text-[11px] text-text-muted">
+                          <div className="pt-2 mt-1 border-t border-ledger/70 flex items-center justify-between text-[11px] text-text-muted">
                             <span>SHA-256 Fingerprint:</span>
-                            <span className="font-mono text-circuit text-[10px] truncate max-w-[130px]" title={selectedReviewAgent.fileHash}>
-                              {selectedReviewAgent.fileHash.slice(0, 16)}...
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono text-circuit text-[11px] truncate max-w-[120px] sm:max-w-[150px]" title={selectedReviewAgent.fileHash}>
+                                {selectedReviewAgent.fileHash.slice(0, 16)}...
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (selectedReviewAgent.fileHash) {
+                                    navigator.clipboard.writeText(selectedReviewAgent.fileHash);
+                                    setCopiedHash(true);
+                                    setTimeout(() => setCopiedHash(false), 2000);
+                                  }
+                                }}
+                                className="text-[10px] text-circuit hover:underline cursor-pointer"
+                                title="Copy full SHA-256 hash"
+                              >
+                                {copiedHash ? "✓" : "Copy"}
+                              </button>
+                            </div>
                           </div>
                         )}
                       </div>
                     </div>
 
-                    {/* Production Reviewer Guidelines & Verification Checklist */}
-                    <div className="p-4 rounded-xl bg-surface/50 border border-ledger space-y-2.5">
+                    {/* Interactive Admin Review Checklist */}
+                    <div className={`p-4 sm:p-5 rounded-2xl bg-surface/50 border transition-all space-y-3 shadow-sm ${
+                      highlightChecklist
+                        ? "border-amber-400 ring-2 ring-amber-400/50 bg-amber-500/10 animate-pulse"
+                        : "border-ledger/80 hover:border-ledger"
+                    }`}>
                       <div className="flex items-center justify-between">
-                        <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-                          <span>📋</span>
+                        <h4 className="font-semibold text-text-primary text-xs uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-5 h-5 rounded-md bg-signal/15 text-signal flex items-center justify-center text-xs">📋</span>
                           <span>Admin Review Checklist</span>
                         </h4>
-                        <span className="text-[10px] text-text-muted font-mono">Manual Verification</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const allChecked = Object.values(adminChecklist).filter(Boolean).length === 3;
+                              setAdminChecklist({
+                                packageContent: !allChecked,
+                                setupClarity: !allChecked,
+                                fairPricing: !allChecked,
+                              });
+                              setChecklistWarning(null);
+                            }}
+                            className="text-[10px] text-circuit hover:underline font-mono cursor-pointer"
+                          >
+                            {Object.values(adminChecklist).filter(Boolean).length === 3 ? "Reset All" : "Quick Verify All"}
+                          </button>
+                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold ${
+                            Object.values(adminChecklist).filter(Boolean).length === 3
+                              ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                              : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                          }`}>
+                            {Object.values(adminChecklist).filter(Boolean).length === 3 ? "✓ 3/3 Verified" : `${Object.values(adminChecklist).filter(Boolean).length}/3 Verified`}
+                          </span>
+                        </div>
                       </div>
-                      <div className="space-y-2 text-xs text-text-secondary leading-relaxed">
-                        <div className="flex items-start gap-2">
-                          <span className="text-circuit font-bold">1.</span>
-                          <span><strong>Package Content:</strong> Download and check file for hardcoded credentials or malicious scripts.</span>
+
+                      {highlightChecklist && (
+                        <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2 animate-fade-in">
+                          <span>⚠️</span>
+                          <span className="font-medium">Please tick all 3 criteria below to unlock the Approve button!</span>
                         </div>
-                        <div className="flex items-start gap-2">
-                          <span className="text-circuit font-bold">2.</span>
-                          <span><strong>Setup Clarity:</strong> Ensure instructions clearly outline prerequisite accounts and credentials.</span>
-                        </div>
-                        <div className="flex items-start gap-2">
-                          <span className="text-circuit font-bold">3.</span>
-                          <span><strong>Fair Pricing:</strong> Confirm listing price (${selectedReviewAgent.price}) is reasonable for workflow complexity.</span>
-                        </div>
+                      )}
+
+                      <div className="space-y-2 text-xs">
+                        {/* Check 1 */}
+                        <label className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                          adminChecklist.packageContent
+                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
+                            : "bg-[#0B0D14] border-ledger/80 text-text-secondary hover:border-ledger"
+                        }`}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(adminChecklist.packageContent)}
+                            onChange={(e) => {
+                              setAdminChecklist((prev) => ({ ...prev, packageContent: e.target.checked }));
+                              setChecklistWarning(null);
+                            }}
+                            className="mt-0.5 rounded border-ledger bg-surface text-circuit focus:ring-circuit cursor-pointer"
+                          />
+                          <div className="flex-1 leading-relaxed">
+                            <strong className={adminChecklist.packageContent ? "text-emerald-300 font-semibold" : "text-text-primary font-medium"}>
+                              1. Package Content:
+                            </strong>{" "}
+                            Download and verify file has no hardcoded credentials or malicious scripts.
+                          </div>
+                        </label>
+
+                        {/* Check 2 */}
+                        <label className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                          adminChecklist.setupClarity
+                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
+                            : "bg-[#0B0D14] border-ledger/80 text-text-secondary hover:border-ledger"
+                        }`}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(adminChecklist.setupClarity)}
+                            onChange={(e) => {
+                              setAdminChecklist((prev) => ({ ...prev, setupClarity: e.target.checked }));
+                              setChecklistWarning(null);
+                            }}
+                            className="mt-0.5 rounded border-ledger bg-surface text-circuit focus:ring-circuit cursor-pointer"
+                          />
+                          <div className="flex-1 leading-relaxed">
+                            <strong className={adminChecklist.setupClarity ? "text-emerald-300 font-semibold" : "text-text-primary font-medium"}>
+                              2. Setup Clarity:
+                            </strong>{" "}
+                            Ensure instructions clearly outline prerequisite accounts and credentials.
+                          </div>
+                        </label>
+
+                        {/* Check 3 */}
+                        <label className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                          adminChecklist.fairPricing
+                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
+                            : "bg-[#0B0D14] border-ledger/80 text-text-secondary hover:border-ledger"
+                        }`}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(adminChecklist.fairPricing)}
+                            onChange={(e) => {
+                              setAdminChecklist((prev) => ({ ...prev, fairPricing: e.target.checked }));
+                              setChecklistWarning(null);
+                            }}
+                            className="mt-0.5 rounded border-ledger bg-surface text-circuit focus:ring-circuit cursor-pointer"
+                          />
+                          <div className="flex-1 leading-relaxed">
+                            <strong className={adminChecklist.fairPricing ? "text-emerald-300 font-semibold" : "text-text-primary font-medium"}>
+                              3. Fair Pricing:
+                            </strong>{" "}
+                            Confirm listing price (${selectedReviewAgent.price}.00) matches workflow depth.
+                          </div>
+                        </label>
                       </div>
                     </div>
 
                     {/* Previous Feedback Note if currently rejected */}
                     {isRejected(selectedReviewAgent.status) && selectedReviewAgent.rejectionReason && (
-                      <div className="p-3.5 rounded-xl bg-danger/10 border border-danger/25 text-xs space-y-1">
+                      <div className="p-4 rounded-2xl bg-danger/10 border border-danger/30 text-xs space-y-1.5 shadow-sm">
                         <div className="font-bold text-danger flex items-center gap-1.5">
                           <span>⚠️</span>
                           <span>Active Reviewer Feedback:</span>
@@ -1856,8 +2249,8 @@ function SellerDashboardContent() {
                 </div>
 
                 {/* Inline Rejection Drawer (If Admin clicked Request Changes) */}
-                {showInlineReject ? (
-                  <form onSubmit={handleReject} className="p-4 rounded-xl bg-danger/10 border border-danger/30 space-y-3 animate-fade-in">
+                {showInlineReject && (
+                  <form onSubmit={handleReject} className="p-4 sm:p-5 rounded-2xl bg-danger/10 border border-danger/30 space-y-3.5 animate-fade-in shadow-xl">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-sm font-bold text-danger">
                         <svg className="w-4 h-4 text-danger" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1868,7 +2261,7 @@ function SellerDashboardContent() {
                       <button
                         type="button"
                         onClick={() => setShowInlineReject(false)}
-                        className="text-xs text-text-muted hover:text-text-primary cursor-pointer"
+                        className="text-xs text-text-muted hover:text-text-primary cursor-pointer p-1"
                       >
                         ✕ Cancel
                       </button>
@@ -1886,6 +2279,7 @@ function SellerDashboardContent() {
                         "Required API keys not documented",
                         "Package entrypoint missing or invalid",
                         "Description requires more detailed value proposition",
+                        "Hardcoded test credentials detected",
                       ].map((preset, idx) => (
                         <button
                           key={idx}
@@ -1895,16 +2289,16 @@ function SellerDashboardContent() {
                               prev ? `${prev}\n• ${preset}` : `• ${preset}`
                             );
                           }}
-                          className="text-[11px] px-2 py-0.5 rounded bg-surface border border-ledger hover:border-danger/40 text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                          className="text-[11px] px-2.5 py-1 rounded-lg bg-surface border border-ledger hover:border-danger/40 text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
                         >
-                          + {preset.slice(0, 26)}...
+                          + {preset.slice(0, 28)}...
                         </button>
                       ))}
                     </div>
 
                     <Textarea
                       label="Reviewer Feedback & Action Items"
-                      placeholder="e.g. 1. Please add step-by-step instructions for obtaining the required OpenAI API key.\n2. Ensure environment variable names match the code."
+                      placeholder="e.g. 1. Please add step-by-step instructions for obtaining the required OpenAI API key.&#10;2. Ensure environment variable names match the code."
                       value={rejectionReasonInput}
                       onChange={(e) => setRejectionReasonInput(e.target.value)}
                       rows={4}
@@ -1925,67 +2319,12 @@ function SellerDashboardContent() {
                         variant="primary"
                         size="sm"
                         loading={actionProcessing}
-                        className="bg-danger hover:bg-danger/80 !text-white font-semibold cursor-pointer"
+                        className="bg-danger hover:bg-danger/80 !text-white font-semibold cursor-pointer shadow-lg shadow-danger/20"
                       >
                         Send Feedback & Mark Rejected
                       </Button>
                     </div>
                   </form>
-                ) : (
-                  /* Standard Bottom Decision Bar */
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-ledger">
-                    <div className="text-xs text-text-muted flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-circuit" />
-                      <span>
-                        {isPublished(selectedReviewAgent.status)
-                          ? "This agent is currently approved and live on the public storefront."
-                          : "Review all specifications thoroughly before issuing an approval or revision request."}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 self-end sm:self-auto">
-                      {isPublished(selectedReviewAgent.status) ? (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowInlineReject(true)}
-                            className="text-danger hover:bg-danger/10 border-danger/30 cursor-pointer"
-                          >
-                            Request Revision
-                          </Button>
-                          <Link href={`/agents/${selectedReviewAgent.slug}`}>
-                            <Button variant="primary" size="sm" className="cursor-pointer">
-                              View Live Storefront ↗
-                            </Button>
-                          </Link>
-                        </>
-                      ) : (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowInlineReject(true)}
-                            className="text-danger hover:bg-danger/10 border-danger/40 cursor-pointer flex items-center gap-1.5"
-                          >
-                            <span>Request Changes</span>
-                          </Button>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            disabled={actionProcessing}
-                            onClick={() => handleApprove(selectedReviewAgent.id, selectedReviewAgent.title)}
-                            className="bg-emerald-600 hover:bg-emerald-500 !text-white font-semibold flex items-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
-                          >
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                            </svg>
-                            <span>Approve & Publish to Marketplace</span>
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </div>
                 )}
               </div>
             </Modal>

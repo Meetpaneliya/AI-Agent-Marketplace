@@ -284,7 +284,7 @@ function CreateListingContent() {
             tags: "leads, automation",
             difficulty: "Beginner",
             setupTimeMinutes: 15,
-            requiredKeys: found.requiredKeys || "",
+            requiredKeys: Array.isArray(found.requiredKeys) ? found.requiredKeys.join(", ") : (found.requiredKeys || ""),
             setupInstructions: found.setupGuide || "",
             pricingModel: found.pricingModel === "Subscription" ? "subscription" : (found.price === 0 ? "free" : "one_time"),
             price: String(found.price || 49),
@@ -1348,14 +1348,15 @@ function CreateListingContent() {
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {formData.requiredKeys ? (
-                        formData.requiredKeys.split(",").map((key, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2 py-0.5 rounded-md bg-circuit/10 text-circuit border border-circuit/20 text-[11px] font-mono"
-                          >
-                            🔑 {key.trim()}
-                          </span>
-                        ))
+                        (Array.isArray(formData.requiredKeys) ? (formData.requiredKeys as any[]) : String(formData.requiredKeys).split(","))
+                          .map((key: any, idx: number) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-md bg-circuit/10 text-circuit border border-circuit/20 text-[11px] font-mono"
+                            >
+                              🔑 {String(key).trim()}
+                            </span>
+                          ))
                       ) : (
                         <span className="text-xs text-text-muted">None (Standalone / Plug-and-play)</span>
                       )}

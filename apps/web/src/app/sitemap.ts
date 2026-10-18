@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
-import { AGENTS_CATALOG } from "@/lib/agents-data";
+import pool from "@/lib/db";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://agentstore.ai";
   const now = new Date();
 
@@ -27,13 +27,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  // Dynamic individual agent detail routes
-  const agentRoutes: MetadataRoute.Sitemap = AGENTS_CATALOG.map((agent) => ({
-    url: `${baseUrl}/agents/${agent.slug}`,
-    lastModified: now,
-    changeFrequency: "daily",
-    priority: 0.8,
-  }));
+  let agentRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const { rows } = await pool.query(
+      `SELECT slug, updated_at FROM "listings" WHERE status::text IN ('published', 'PUBLISHED')`
+    );
+    agentRoutes = rows.map((agent) => ({
+      url: `${baseUrl}/agents/${agent.slug}`,
+      lastModified: agent.updated_at ? new Date(agent.updated_at) : now,
+      changeFrequency: "daily",
+      priority: 0.8,
+    }));
+  } catch (err) {
+    console.error("Error generating agent sitemap:", err);
+  }
 
   return [...staticRoutes, ...agentRoutes];
 }

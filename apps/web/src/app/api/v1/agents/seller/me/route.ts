@@ -35,6 +35,8 @@ export async function GET(req: Request) {
       totalSales: Number(r.totalSales) || 0,
       totalViews: Number(r.totalViews) || 0,
       totalReviews: Number(r.totalReviews) || 0,
+      status: r.status ? r.status.toUpperCase() : "PENDING_REVIEW",
+      requiredKeys: Array.isArray(r.requiredKeys) ? r.requiredKeys.join(", ") : (r.requiredKeys || ""),
     }));
 
     return NextResponse.json({

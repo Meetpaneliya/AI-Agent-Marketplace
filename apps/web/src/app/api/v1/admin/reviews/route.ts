@@ -34,8 +34,8 @@ export async function GET(req: Request) {
 
     const params: any[] = [];
     if (status && status !== "all") {
-      query += ` WHERE l.status = $1`;
-      params.push(status.toUpperCase());
+      query += ` WHERE l.status::text = $1`;
+      params.push(status.toLowerCase());
     }
 
     query += ` ORDER BY l.updated_at DESC`;
@@ -51,6 +51,8 @@ export async function GET(req: Request) {
       totalSales: Number(r.totalSales) || 0,
       totalViews: Number(r.totalViews) || 0,
       totalReviews: Number(r.totalReviews) || 0,
+      status: r.status ? r.status.toUpperCase() : "PENDING_REVIEW",
+      requiredKeys: Array.isArray(r.requiredKeys) ? r.requiredKeys.join(", ") : (r.requiredKeys || ""),
       seller: {
         id: r.sellerId,
         name: r.sellerName || "Creator",

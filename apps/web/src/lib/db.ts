@@ -2,7 +2,7 @@ import { Pool } from "pg";
 
 const connectionString =
   process.env.DATABASE_URL ||
-  "postgresql://postgres.ddpxxlawxlnrtrzqfxkw:Meet%401%232%233%234@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres";
+  "postgresql://agentstore:agentstore@localhost:5432/agentstore";
 
 // Parse URL into explicit options so pg doesn't override rejectUnauthorized
 const url = new URL(connectionString.replace(/^postgres(ql)?:\/\//, "http://"));
@@ -12,6 +12,8 @@ declare global {
   var __pg_pool: Pool | undefined;
 }
 
+const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+
 const pool =
   globalThis.__pg_pool ||
   new Pool({
@@ -20,9 +22,7 @@ const pool =
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: url.pathname.slice(1) || "postgres",
-    ssl: {
-      rejectUnauthorized: false,
-    },
+    ssl: isLocal ? false : { rejectUnauthorized: false },
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,

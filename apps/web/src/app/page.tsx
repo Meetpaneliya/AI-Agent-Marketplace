@@ -4,7 +4,63 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Rating from "@/components/ui/Rating";
-import { AGENTS_CATALOG } from "@/lib/agents-data";
+import pool from "@/lib/db";
+
+async function getFeaturedAgents() {
+  try {
+    const { rows } = await pool.query(
+      `SELECT l.id, l.title, l.slug, l.description, l.usage_description as tagline,
+              c.name as category, l.price_amount as price, l.subscription_price,
+              l.total_sales as "totalSales", l.avg_rating as "avgRating",
+              l.total_reviews as "totalReviews", l.status, l.featured,
+              u.name as "sellerName"
+       FROM "listings" l
+       LEFT JOIN "categories" c ON l.category_id = c.id
+       LEFT JOIN "users" u ON l.seller_id = u.id
+       WHERE l.status::text IN ('published', 'PUBLISHED')
+       ORDER BY l.created_at DESC`
+    );
+
+    const liveAgents = rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      slug: r.slug,
+      tagline: r.tagline || r.description?.slice(0, 140),
+      description: r.description,
+      category: r.category || "General",
+      categorySlug: (r.category || "General").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      platform: "n8n",
+      platformSlug: "n8n",
+      difficulty: "Intermediate" as const,
+      setupTimeMinutes: 15,
+      price: Number(r.price),
+      pricingModel: (r.subscription_price ? "subscription" : "one_time") as "subscription" | "one_time",
+      rating: Number(r.avgRating) || 5.0,
+      reviewsCount: Number(r.totalReviews) || 0,
+      salesCount: Number(r.totalSales) || 0,
+      featured: Boolean(r.featured),
+      trending: false,
+      version: "v1.0.0",
+      updatedAt: "Recently",
+      seller: {
+        name: r.sellerName || "Creator",
+        handle: "@" + (r.sellerName || "creator").toLowerCase().replace(/[^a-z0-9]/g, "_"),
+        verified: true,
+        rating: 5.0,
+        salesCount: Number(r.totalSales) || 0,
+        joinedDate: "2024",
+      },
+      features: ["Automated workflow execution", "Production tested template"],
+      prerequisites: ["n8n workspace account"],
+      tags: [(r.category || "sales").toLowerCase(), "n8n", "automation"],
+      demoType: "interactive" as const,
+    }));
+
+    return liveAgents;
+  } catch {
+    return [];
+  }
+}
 
 // ─── Demo Data ───
 const categories = [
@@ -27,8 +83,6 @@ const platforms = [
   { name: "CrewAI", slug: "crewai" },
   { name: "Custom Python API", slug: "custom-api" },
 ];
-
-const featuredAgents = AGENTS_CATALOG;
 
 const stats = [
   { label: "AI Agents Listed", value: "500+" },
@@ -70,7 +124,8 @@ const howItWorks = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const featuredAgents = await getFeaturedAgents();
   return (
     <>
       <Navbar />
@@ -177,61 +232,74 @@ export default function HomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {featuredAgents.map((agent, i) => (
-                <Link key={agent.id} href={`/agents/${agent.slug}`}>
-                  <Card hover padding="none" className="h-full group animate-fade-in" >
-                    {/* Card Thumbnail */}
-                    <div className="h-40 bg-surface rounded-t-xl flex items-center justify-center border-b border-ledger relative overflow-hidden">
-                      <div className="absolute inset-0 bg-gradient-to-br from-signal/5 to-circuit/5" />
-                      <span className="text-5xl relative z-10">{categories.find(c => c.name === agent.category)?.icon || "🤖"}</span>
-                    </div>
-
-                    <div className="p-5">
-                      {/* Platform + Category */}
-                      <div className="flex items-center gap-2 mb-3">
-                        <Badge variant="platform" size="sm">{agent.platform}</Badge>
-                        <Badge variant="category" size="sm">{agent.category}</Badge>
+            {featuredAgents.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {featuredAgents.map((agent, i) => (
+                  <Link key={agent.id} href={`/agents/${agent.slug}`}>
+                    <Card hover padding="none" className="h-full group animate-fade-in" >
+                      {/* Card Thumbnail */}
+                      <div className="h-40 bg-surface rounded-t-xl flex items-center justify-center border-b border-ledger relative overflow-hidden">
+                        <div className="absolute inset-0 bg-gradient-to-br from-signal/5 to-circuit/5" />
+                        <span className="text-5xl relative z-10">{categories.find(c => c.name === agent.category)?.icon || "🤖"}</span>
                       </div>
 
-                      {/* Title */}
-                      <h3 className="font-semibold text-text-primary mb-2 group-hover:text-signal transition-colors line-clamp-1">
-                        {agent.title}
-                      </h3>
-
-                      {/* Description */}
-                      <p className="text-sm text-text-muted mb-4 line-clamp-2">
-                        {agent.tagline || agent.description}
-                      </p>
-
-                      {/* Rating + Sales */}
-                      <div className="flex items-center gap-3 mb-4">
-                        <Rating value={agent.rating} size="sm" count={agent.reviewsCount} />
-                        <span className="text-xs text-text-muted">• {agent.salesCount} sales</span>
-                      </div>
-
-                      {/* Price + Seller */}
-                      <div className="flex items-center justify-between pt-4 border-t border-ledger">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-surface border border-ledger flex items-center justify-center text-xs font-medium text-text-muted">
-                            {agent.seller.name[0]}
-                          </div>
-                          <span className="text-sm text-text-secondary">{agent.seller.name}</span>
-                          {agent.seller.verified && (
-                            <svg className="w-4 h-4 text-circuit" fill="currentColor" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                            </svg>
-                          )}
+                      <div className="p-5">
+                        {/* Platform + Category */}
+                        <div className="flex items-center gap-2 mb-3">
+                          <Badge variant="platform" size="sm">{agent.platform}</Badge>
+                          <Badge variant="category" size="sm">{agent.category}</Badge>
                         </div>
-                        <span className="text-lg font-bold text-signal">
-                          ${agent.price}
-                        </span>
+
+                        {/* Title */}
+                        <h3 className="font-semibold text-text-primary mb-2 group-hover:text-signal transition-colors line-clamp-1">
+                          {agent.title}
+                        </h3>
+
+                        {/* Description */}
+                        <p className="text-sm text-text-muted mb-4 line-clamp-2">
+                          {agent.tagline || agent.description}
+                        </p>
+
+                        {/* Rating + Sales */}
+                        <div className="flex items-center gap-3 mb-4">
+                          <Rating value={agent.rating} size="sm" count={agent.reviewsCount} />
+                          <span className="text-xs text-text-muted">• {agent.salesCount} sales</span>
+                        </div>
+
+                        {/* Price + Seller */}
+                        <div className="flex items-center justify-between pt-4 border-t border-ledger">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-full bg-surface border border-ledger flex items-center justify-center text-xs font-medium text-text-muted">
+                              {agent.seller.name[0]}
+                            </div>
+                            <span className="text-sm text-text-secondary">{agent.seller.name}</span>
+                            {agent.seller.verified && (
+                              <svg className="w-4 h-4 text-circuit" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                              </svg>
+                            )}
+                          </div>
+                          <span className="text-lg font-bold text-signal">
+                            ${agent.price}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </Card>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-16 px-4 rounded-2xl border border-ledger bg-surface/30">
+                <div className="text-4xl mb-3">⚡</div>
+                <h3 className="text-base font-semibold text-text-primary mb-1">No Published Agents Yet</h3>
+                <p className="text-sm text-text-muted max-w-md mx-auto mb-6">
+                  Be the first developer to publish an autonomous agent workflow on our marketplace.
+                </p>
+                <Link href="/seller?tab=new_listing">
+                  <Button variant="primary" size="sm">Create an Agent</Button>
                 </Link>
-              ))}
-            </div>
+              </div>
+            )}
 
             {/* Mobile view all */}
             <div className="mt-8 text-center sm:hidden">
