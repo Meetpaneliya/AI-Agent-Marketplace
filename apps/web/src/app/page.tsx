@@ -13,6 +13,7 @@ async function getFeaturedAgents() {
               c.name as category, l.price_amount as price, l.subscription_price,
               l.total_sales as "totalSales", l.avg_rating as "avgRating",
               l.total_reviews as "totalReviews", l.status, l.featured,
+              l.image_url as "imageUrl", l.video_url as "videoUrl",
               u.name as "sellerName"
        FROM "listings" l
        LEFT JOIN "categories" c ON l.category_id = c.id
@@ -40,6 +41,8 @@ async function getFeaturedAgents() {
       salesCount: Number(r.totalSales) || 0,
       featured: Boolean(r.featured),
       trending: false,
+      imageUrl: r.imageUrl || null,
+      videoUrl: r.videoUrl || null,
       version: "v1.0.0",
       updatedAt: "Recently",
       seller: {
@@ -238,9 +241,25 @@ export default async function HomePage() {
                   <Link key={agent.id} href={`/agents/${agent.slug}`}>
                     <Card hover padding="none" className="h-full group animate-fade-in" >
                       {/* Card Thumbnail */}
-                      <div className="h-40 bg-surface rounded-t-xl flex items-center justify-center border-b border-ledger relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-br from-signal/5 to-circuit/5" />
-                        <span className="text-5xl relative z-10">{categories.find(c => c.name === agent.category)?.icon || "🤖"}</span>
+                      <div className="h-44 bg-surface rounded-t-xl border-b border-ledger relative overflow-hidden group">
+                        {agent.imageUrl ? (
+                          <img
+                            src={agent.imageUrl}
+                            alt={agent.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center relative">
+                            <div className="absolute inset-0 bg-gradient-to-br from-signal/5 to-circuit/5" />
+                            <span className="text-5xl relative z-10">{categories.find(c => c.name === agent.category)?.icon || "🤖"}</span>
+                          </div>
+                        )}
+                        {agent.videoUrl && (
+                          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-void/85 border border-ledger text-[10px] font-semibold text-circuit flex items-center gap-1 shadow-md backdrop-blur-xs">
+                            <span>▶</span>
+                            <span>Demo Video</span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="p-5">

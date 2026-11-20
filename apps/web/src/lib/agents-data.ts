@@ -31,6 +31,8 @@ export interface AgentItem {
   prerequisites: string[];
   tags: string[];
   demoType: "interactive" | "video" | "webhook";
+  imageUrl?: string | null;
+  videoUrl?: string | null;
 }
 
 // All listings are now created by sellers and approved by admin in the PostgreSQL database.

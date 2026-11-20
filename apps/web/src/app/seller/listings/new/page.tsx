@@ -87,9 +87,18 @@ function CreateListingContent() {
     billingInterval: "monthly",
     supportSlaDays: "48 hours",
     demoUrl: "https://demo.agentstore.dev/hubspot-lead-enricher",
+    imageUrl: "",
+    videoUrl: "",
     fileName: "",
     fileContent: "",
   });
+
+  // Media (Photo & Video) Upload States
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
 
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return "0 Bytes";
@@ -100,6 +109,54 @@ function CreateListingContent() {
   };
 
   const scanTimersRef = useRef<NodeJS.Timeout[]>([]);
+
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingImage(true);
+    setMediaUploadError(null);
+    try {
+      const data = new FormData();
+      data.append("file", file);
+      const res = await fetch("/api/v1/upload", {
+        method: "POST",
+        body: data,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error?.message || "Failed to upload image.");
+      }
+      setFormData((prev) => ({ ...prev, imageUrl: json.data.url }));
+    } catch (err: any) {
+      setMediaUploadError(err.message || "Failed to upload cover image.");
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
+
+  const handleVideoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingVideo(true);
+    setMediaUploadError(null);
+    try {
+      const data = new FormData();
+      data.append("file", file);
+      const res = await fetch("/api/v1/upload", {
+        method: "POST",
+        body: data,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error?.message || "Failed to upload video.");
+      }
+      setFormData((prev) => ({ ...prev, videoUrl: json.data.url }));
+    } catch (err: any) {
+      setMediaUploadError(err.message || "Failed to upload demo video.");
+    } finally {
+      setIsUploadingVideo(false);
+    }
+  };
 
   const clearScanTimers = () => {
     scanTimersRef.current.forEach((t) => clearTimeout(t));
@@ -252,6 +309,8 @@ function CreateListingContent() {
       billingInterval: "monthly",
       supportSlaDays: "48 hours",
       demoUrl: "https://demo.agentstore.dev/hubspot-lead-enricher",
+      imageUrl: "",
+      videoUrl: "",
       fileName: "",
       fileContent: "",
     });
@@ -291,6 +350,8 @@ function CreateListingContent() {
             billingInterval: "monthly",
             supportSlaDays: "48 hours",
             demoUrl: "https://demo.agentstore.dev",
+            imageUrl: (found as any).imageUrl || (found as any).image_url || "",
+            videoUrl: (found as any).videoUrl || (found as any).video_url || "",
             fileName: extractedFileName,
             fileContent: "",
           }));
@@ -1209,7 +1270,192 @@ function CreateListingContent() {
                 )}
               </div>
 
-              <div>
+              {/* Cover Photo / Thumbnail (Optional) */}
+              <div className="pt-4 border-t border-ledger space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block text-sm font-semibold text-text-primary">
+                      Agent Cover Photo / Thumbnail <span className="text-text-muted font-normal text-xs">(Optional)</span>
+                    </label>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Visual banner displayed on the marketplace catalog cards and agent detail header.
+                    </p>
+                  </div>
+                  {formData.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, imageUrl: "" }))}
+                      className="text-xs text-danger hover:underline cursor-pointer"
+                    >
+                      Remove Photo
+                    </button>
+                  )}
+                </div>
+
+                {/* Hidden image input */}
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleImageFileChange}
+                  className="hidden"
+                />
+
+                {formData.imageUrl ? (
+                  <div className="relative rounded-xl border border-circuit/30 overflow-hidden bg-surface max-w-md group">
+                    <img
+                      src={formData.imageUrl}
+                      alt="Cover Preview"
+                      className="w-full h-44 object-cover"
+                    />
+                    <div className="p-2.5 bg-panel/90 border-t border-ledger flex items-center justify-between text-xs">
+                      <span className="text-circuit font-medium truncate max-w-[240px]">
+                        ✓ Image Attached
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => imageInputRef.current?.click()}
+                        className="px-2.5 py-1 rounded bg-surface border border-ledger hover:border-slate text-text-primary text-[11px] font-medium transition-colors cursor-pointer"
+                      >
+                        Change Photo
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div
+                      onClick={() => imageInputRef.current?.click()}
+                      className="p-4 rounded-xl border-2 border-dashed border-ledger hover:border-circuit/50 bg-surface/40 hover:bg-surface/70 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[110px]"
+                    >
+                      {isUploadingImage ? (
+                        <div className="flex items-center gap-2 text-xs text-circuit">
+                          <span className="w-4 h-4 rounded-full border-2 border-circuit border-t-transparent animate-spin" />
+                          <span>Uploading image...</span>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="text-2xl mb-1">🖼️</span>
+                          <span className="text-xs font-semibold text-text-primary">Click to Upload Image</span>
+                          <span className="text-[10px] text-text-muted mt-0.5">PNG, JPG, WebP up to 10MB</span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col justify-center">
+                      <Input
+                        label="Or Paste Image URL"
+                        placeholder="https://images.unsplash.com/... or CDN link"
+                        value={formData.imageUrl}
+                        onChange={(e) => handleChange("imageUrl", e.target.value)}
+                        helperText="Provide direct HTTPS link to an existing photo."
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Demo Video Walkthrough (Optional) */}
+              <div className="pt-4 border-t border-ledger space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block text-sm font-semibold text-text-primary">
+                      Demo Video Walkthrough <span className="text-text-muted font-normal text-xs">(Optional)</span>
+                    </label>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Short video showing the workflow in action. Helps buyers understand how it operates.
+                    </p>
+                  </div>
+                  {formData.videoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, videoUrl: "" }))}
+                      className="text-xs text-danger hover:underline cursor-pointer"
+                    >
+                      Remove Video
+                    </button>
+                  )}
+                </div>
+
+                {/* Hidden video input */}
+                <input
+                  ref={videoInputRef}
+                  type="file"
+                  accept="video/mp4,video/webm"
+                  onChange={handleVideoFileChange}
+                  className="hidden"
+                />
+
+                {formData.videoUrl ? (
+                  <div className="rounded-xl border border-circuit/30 overflow-hidden bg-surface max-w-lg">
+                    {formData.videoUrl.includes("youtube.com") || formData.videoUrl.includes("youtu.be") ? (
+                      <div className="aspect-video w-full bg-black">
+                        <iframe
+                          src={formData.videoUrl.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/")}
+                          title="Demo Video Preview"
+                          className="w-full h-full"
+                          allowFullScreen
+                        />
+                      </div>
+                    ) : (
+                      <video
+                        src={formData.videoUrl}
+                        controls
+                        className="w-full max-h-56 bg-black"
+                      />
+                    )}
+                    <div className="p-2.5 bg-panel/90 border-t border-ledger flex items-center justify-between text-xs">
+                      <span className="text-circuit font-medium truncate max-w-[260px]">
+                        ✓ Demo Video Attached
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => videoInputRef.current?.click()}
+                        className="px-2.5 py-1 rounded bg-surface border border-ledger hover:border-slate text-text-primary text-[11px] font-medium transition-colors cursor-pointer"
+                      >
+                        Change Video
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div
+                      onClick={() => videoInputRef.current?.click()}
+                      className="p-4 rounded-xl border-2 border-dashed border-ledger hover:border-circuit/50 bg-surface/40 hover:bg-surface/70 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[110px]"
+                    >
+                      {isUploadingVideo ? (
+                        <div className="flex items-center gap-2 text-xs text-circuit">
+                          <span className="w-4 h-4 rounded-full border-2 border-circuit border-t-transparent animate-spin" />
+                          <span>Uploading video (may take a moment)...</span>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="text-2xl mb-1">🎬</span>
+                          <span className="text-xs font-semibold text-text-primary">Click to Upload Video File</span>
+                          <span className="text-[10px] text-text-muted mt-0.5">MP4, WebM up to 50MB</span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col justify-center">
+                      <Input
+                        label="Or Paste Video URL"
+                        placeholder="https://youtube.com/watch?v=... or Loom / MP4 link"
+                        value={formData.videoUrl}
+                        onChange={(e) => handleChange("videoUrl", e.target.value)}
+                        helperText="YouTube, Loom, Vimeo, or direct video link."
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {mediaUploadError && (
+                <div className="p-3 rounded-lg bg-danger/10 border border-danger/30 text-danger text-xs">
+                  ⚠️ {mediaUploadError}
+                </div>
+              )}
+
+              <div className="pt-3 border-t border-ledger">
                 <Input
                   label="Interactive Live Demo URL (Optional)"
                   placeholder="https://your-demo-endpoint.com or sandbox link"
@@ -1521,6 +1767,67 @@ function CreateListingContent() {
                   )}
                 </div>
               </Card>
+
+              {/* Media Attachments Preview (Cover Photo & Demo Video) */}
+              {(formData.imageUrl || formData.videoUrl) && (
+                <Card padding="md" className="space-y-4">
+                  <div className="flex items-center justify-between border-b border-ledger pb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base">🎬</span>
+                      <h3 className="text-sm font-bold text-text-primary">Media & Visual Assets</h3>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setCurrentStep(4)}
+                      className="text-xs text-circuit hover:text-circuit-hover gap-1.5 cursor-pointer"
+                    >
+                      <span>✏️ Edit Media</span>
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {formData.imageUrl && (
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] uppercase tracking-wider text-text-muted font-semibold block">
+                          Cover Photo Thumbnail
+                        </span>
+                        <div className="rounded-lg overflow-hidden border border-ledger bg-surface">
+                          <img
+                            src={formData.imageUrl}
+                            alt="Cover Preview"
+                            className="w-full h-36 object-cover"
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {formData.videoUrl && (
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] uppercase tracking-wider text-text-muted font-semibold block">
+                          Demo Video Walkthrough
+                        </span>
+                        <div className="rounded-lg overflow-hidden border border-ledger bg-black">
+                          {formData.videoUrl.includes("youtube.com") || formData.videoUrl.includes("youtu.be") ? (
+                            <div className="aspect-video w-full">
+                              <iframe
+                                src={formData.videoUrl.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/")}
+                                className="w-full h-full"
+                                title="Demo Video Preview"
+                              />
+                            </div>
+                          ) : (
+                            <video
+                              src={formData.videoUrl}
+                              controls
+                              className="w-full h-36 bg-black object-contain"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              )}
 
               {/* Developer Pledge Notice */}
               <div className="p-4 rounded-xl bg-signal/10 border border-signal/20 text-xs text-text-secondary leading-relaxed flex items-start gap-3">

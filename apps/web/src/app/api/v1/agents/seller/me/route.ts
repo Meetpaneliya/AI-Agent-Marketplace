@@ -18,6 +18,7 @@ export async function GET(req: Request) {
               l.avg_rating as "avgRating", l.total_reviews as "totalReviews",
               l.status, l.rejection_reason as "rejectionReason",
               l.approved_at as "approvedAt", l.current_version as "currentVersion",
+              l.image_url as "imageUrl", l.video_url as "videoUrl",
               l.created_at as "createdAt", l.updated_at as "updatedAt"
        FROM "listings" l
        LEFT JOIN "categories" c ON l.category_id = c.id

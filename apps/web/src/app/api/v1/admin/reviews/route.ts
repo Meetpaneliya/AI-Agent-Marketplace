@@ -24,6 +24,7 @@ export async function GET(req: Request) {
              l.avg_rating as "avgRating", l.total_reviews as "totalReviews",
              l.status, l.rejection_reason as "rejectionReason",
              l.approved_at as "approvedAt", l.current_version as "currentVersion",
+             l.image_url as "imageUrl", l.video_url as "videoUrl",
              l.created_at as "createdAt", l.updated_at as "updatedAt",
              u.id as "sellerId", u.name as "sellerName", u.email as "sellerEmail",
              u.seller_verified as "sellerVerified"

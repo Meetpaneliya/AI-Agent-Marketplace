@@ -10,6 +10,7 @@ export async function GET(req: Request) {
               c.name as category, l.price_amount as price, l.subscription_price,
               l.total_sales as "totalSales", l.avg_rating as "avgRating",
               l.total_reviews as "totalReviews", l.status, l.featured,
+              l.image_url as "imageUrl", l.video_url as "videoUrl",
               u.name as "sellerName"
        FROM "listings" l
        LEFT JOIN "categories" c ON l.category_id = c.id
@@ -37,6 +38,8 @@ export async function GET(req: Request) {
       salesCount: Number(r.totalSales) || 0,
       featured: Boolean(r.featured),
       trending: false,
+      imageUrl: r.imageUrl || null,
+      videoUrl: r.videoUrl || null,
       version: "v1.0.0",
       updatedAt: "Recently",
       seller: {
@@ -85,6 +88,8 @@ export async function POST(req: Request) {
       price = 0,
       pricingModel = "one_time",
       status = "PENDING_REVIEW",
+      imageUrl = "",
+      videoUrl = "",
     } = body;
 
     if (!title || !description) {
@@ -128,8 +133,8 @@ export async function POST(req: Request) {
     await pool.query(
       `INSERT INTO "listings" 
        (id, seller_id, title, slug, description, usage_description, setup_guide, required_api_keys,
-        tags, category_id, price_amount, price_currency, subscription_price, status, current_version, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'USD', $12, $13, '1.0.0', NOW())`,
+        tags, category_id, price_amount, price_currency, subscription_price, status, current_version, image_url, video_url, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'USD', $12, $13, '1.0.0', $14, $15, NOW())`,
       [
         listingId,
         auth.userId,
@@ -144,6 +149,8 @@ export async function POST(req: Request) {
         price,
         isSub ? price : null,
         status?.toLowerCase() === "draft" ? "draft" : "pending_review",
+        imageUrl?.trim() || null,
+        videoUrl?.trim() || null,
       ]
     );
 
@@ -163,6 +170,8 @@ export async function POST(req: Request) {
       totalViews: 0,
       avgRating: 5.0,
       totalReviews: 0,
+      imageUrl: imageUrl || null,
+      videoUrl: videoUrl || null,
       status: status?.toLowerCase() === "draft" ? "DRAFT" : "PENDING_REVIEW",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

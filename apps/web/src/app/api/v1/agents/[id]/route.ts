@@ -52,8 +52,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
            price_amount = COALESCE($5, price_amount),
            subscription_price = $6,
            status = $7,
+           image_url = COALESCE($8, image_url),
+           video_url = COALESCE($9, video_url),
            updated_at = NOW()
-       WHERE id = $8`,
+       WHERE id = $10`,
       [
         body.title?.trim() || null,
         body.description?.trim() || null,
@@ -62,6 +64,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         body.price !== undefined ? body.price : null,
         isSub ? body.price : null,
         newStatus,
+        body.imageUrl !== undefined ? body.imageUrl?.trim() || null : null,
+        body.videoUrl !== undefined ? body.videoUrl?.trim() || null : null,
         id,
       ]
     );
@@ -97,6 +101,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
               l.total_sales as "totalSales", l.avg_rating as "avgRating",
               l.total_reviews as "totalReviews", l.status, l.featured,
               l.current_version as "currentVersion",
+              l.image_url as "imageUrl", l.video_url as "videoUrl",
               u.name as "sellerName", u.email as "sellerEmail",
               u.seller_verified as "sellerVerified"
        FROM "listings" l
@@ -131,6 +136,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       salesCount: Number(r.totalSales) || 0,
       featured: Boolean(r.featured),
       trending: false,
+      imageUrl: r.imageUrl || null,
+      videoUrl: r.videoUrl || null,
       version: r.currentVersion || "v1.0.0",
       updatedAt: "Recently",
       seller: {

@@ -197,6 +197,17 @@ export default function Navbar() {
                           <span>{isSeller || isAdmin ? "Seller Studio Dashboard" : "Buyer Purchases Dashboard"}</span>
                         </Link>
 
+                        <Link
+                          href="/purchases"
+                          onClick={() => setUserDropdown(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface transition-colors"
+                        >
+                          <svg className="w-4 h-4 text-circuit" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                          </svg>
+                          <span>My Downloads & Licenses</span>
+                        </Link>
+
                         {(isSeller || isAdmin) && (
                           <Link
                             href="/seller/listings/new"
@@ -294,13 +305,26 @@ export default function Navbar() {
               </Link>
 
               {user && (
-                <Link
-                  href={isSeller || isAdmin ? "/seller" : "/dashboard"}
-                  className="px-3 py-2.5 text-sm text-signal font-medium rounded-lg bg-signal/5"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  {isSeller || isAdmin ? "⚡ Seller Studio Dashboard" : "🛒 Buyer Purchases Dashboard"}
-                </Link>
+                <>
+                  <Link
+                    href={isSeller || isAdmin ? "/seller" : "/dashboard"}
+                    className="px-3 py-2.5 text-sm text-signal font-medium rounded-lg bg-signal/5"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    {isSeller || isAdmin ? "⚡ Seller Studio Dashboard" : "🛒 Buyer Purchases Dashboard"}
+                  </Link>
+
+                  <Link
+                    href="/purchases"
+                    className="px-3 py-2.5 text-sm text-circuit font-medium rounded-lg bg-circuit/5 flex items-center gap-2"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <svg className="w-4 h-4 text-circuit" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span>My Downloads & Licenses</span>
+                  </Link>
+                </>
               )}
             </div>
 

@@ -9,8 +9,6 @@ out/
 build/
 
 # ─── Environment ───
-.env
-.env.local
 .env.*.local
 !.env.example
 
@@ -19,7 +17,6 @@ apps/api/prisma/migrations/
 apps/api/prisma/dev.db
 
 # ─── IDE ───
-.vscode/
 .idea/
 *.swp
 *.swo
@@ -49,3 +46,4 @@ docker/data/
 # ─── Misc ───
 *.tsbuildinfo
 .vercel
+config.bat

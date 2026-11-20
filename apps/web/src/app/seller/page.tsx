@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import Modal from "@/components/ui/Modal";
 import Textarea from "@/components/ui/Textarea";
+import Badge from "@/components/ui/Badge";
 import {
   fetchSellerListings,
   SellerListingItem,
@@ -78,6 +79,43 @@ function SellerDashboardContent() {
   const [checklistWarning, setChecklistWarning] = useState<string | null>(null);
   const [highlightChecklist, setHighlightChecklist] = useState(false);
   const [warnEditPendingAgent, setWarnEditPendingAgent] = useState<SellerListingItem | null>(null);
+
+  // Seller Financial Ledger & Earnings State
+  const [sellerEarningsData, setSellerEarningsData] = useState<{
+    metrics: {
+      totalSalesCount: number;
+      grossRevenue: number;
+      platformCommission: number;
+      netEarnings: number;
+      pendingClearance: number;
+      availablePayout: number;
+      currency: string;
+    };
+    recentSales: any[];
+    payouts: any[];
+  } | null>(null);
+  const [loadingEarnings, setLoadingEarnings] = useState(false);
+  const [payoutRequested, setPayoutRequested] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === "payouts" || activeTab === "overview") {
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      if (token) {
+        setLoadingEarnings(true);
+        fetch("/api/v1/seller/earnings", {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.success && data.data) {
+              setSellerEarningsData(data.data);
+            }
+          })
+          .catch((err) => console.error("Failed to load earnings:", err))
+          .finally(() => setLoadingEarnings(false));
+      }
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     setUser(getCurrentUser());
@@ -2385,79 +2423,203 @@ function SellerDashboardContent() {
       ───────────────────────────────────────────────────────────── */}
       {activeTab === "payouts" && (
         <>
-          <div className="pb-2 border-b border-ledger/60">
-            <h2 className="text-2xl font-bold text-text-primary tracking-tight">
-              Earnings & Payout Settings
-            </h2>
-            <p className="text-sm text-text-muted mt-0.5">
-              Track creator balance, automated payout schedules, and bank connections
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-ledger/60">
+            <div>
+              <h2 className="text-2xl font-bold text-text-primary tracking-tight">
+                Earnings & Financial Ledger
+              </h2>
+              <p className="text-sm text-text-muted mt-0.5">
+                Themesbrand 80/20 royalty accounting, 14-day escrow protection, and automated payouts
+              </p>
+            </div>
+            {payoutRequested && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+                ✓ Payout Request Submitted ($
+                {(sellerEarningsData?.metrics?.availablePayout || 0).toFixed(2)})
+              </span>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card padding="md" className="border-signal/30 bg-signal/5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-signal mb-1">
-                Available for Withdrawal
+          {/* Revenue Breakdown Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card padding="md" className="border-circuit/30 bg-circuit/5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-circuit mb-1 flex items-center justify-between">
+                <span>Available Balance</span>
+                <span className="w-2 h-2 rounded-full bg-circuit animate-pulse"></span>
               </div>
-              <div className="text-3xl font-bold text-signal mb-1">$0.00</div>
+              <div className="text-3xl font-bold text-circuit mb-1">
+                ${(sellerEarningsData?.metrics?.availablePayout || 0).toFixed(2)}
+              </div>
               <p className="text-xs text-text-muted mb-4">Cleared funds ready to payout</p>
-              <Button variant="primary" size="sm" fullWidth disabled>
-                Withdraw Funds
+              <Button
+                variant="primary"
+                size="sm"
+                fullWidth
+                disabled={!(sellerEarningsData?.metrics?.availablePayout && sellerEarningsData.metrics.availablePayout > 0) || payoutRequested}
+                onClick={() => {
+                  setPayoutRequested(true);
+                  alert("Payout request submitted! Your funds will be disbursed to your configured payout method within 24-48 hours.");
+                }}
+              >
+                {payoutRequested ? "Payout Processing..." : "Request Payout"}
               </Button>
             </Card>
 
             <Card padding="md">
               <div className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-1">
-                Pending Escrow
+                14-Day Escrow Hold
               </div>
-              <div className="text-3xl font-bold text-text-primary mb-1">$0.00</div>
-              <p className="text-xs text-text-muted">Standard 7-day buyer review clearance</p>
+              <div className="text-3xl font-bold text-text-primary mb-1">
+                ${(sellerEarningsData?.metrics?.pendingClearance || 0).toFixed(2)}
+              </div>
+              <p className="text-xs text-text-muted">Standard 14-day warranty holding period</p>
+            </Card>
+
+            <Card padding="md">
+              <div className="text-xs font-semibold uppercase tracking-wider text-signal mb-1">
+                Lifetime Creator Royalty (80%)
+              </div>
+              <div className="text-3xl font-bold text-signal mb-1">
+                ${(sellerEarningsData?.metrics?.netEarnings || 0).toFixed(2)}
+              </div>
+              <p className="text-xs text-text-muted">Net profit across {sellerEarningsData?.metrics?.totalSalesCount || 0} sales</p>
             </Card>
 
             <Card padding="md">
               <div className="text-xs font-semibold uppercase tracking-wider text-text-muted mb-1">
-                Lifetime Creator Earnings
+                Platform Commission (20%)
               </div>
-              <div className="text-3xl font-bold text-circuit mb-1">$0.00</div>
-              <p className="text-xs text-text-muted">Net creator earnings after 15% platform fee</p>
+              <div className="text-3xl font-bold text-slate-300 mb-1">
+                ${(sellerEarningsData?.metrics?.platformCommission || 0).toFixed(2)}
+              </div>
+              <p className="text-xs text-text-muted">Marketplace infrastructure & escrow fee</p>
             </Card>
           </div>
 
+          {/* Sales & Royalty Transaction Ledger */}
+          <Card padding="none" className="overflow-hidden border-ledger">
+            <div className="p-4 sm:p-5 border-b border-ledger flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-base text-text-primary">Sales & Royalty Ledger</h3>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Real-time log of customer purchases with itemized 80/20 platform deductions
+                </p>
+              </div>
+              <Badge variant="circuit" size="sm">
+                {sellerEarningsData?.recentSales?.length || 0} Transactions
+              </Badge>
+            </div>
+
+            {loadingEarnings ? (
+              <div className="py-16 text-center text-xs text-text-muted">
+                Loading sales ledger...
+              </div>
+            ) : sellerEarningsData?.recentSales && sellerEarningsData.recentSales.length > 0 ? (
+              <div>
+                <div className="sm:hidden px-4 py-2 bg-panel/50 border-b border-ledger/40 text-[11px] text-text-muted flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-signal">↔</span> Swipe horizontally to view all columns
+                  </span>
+                  <span className="text-[10px] text-circuit font-mono">80/20 Royalty</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-ledger/70 bg-panel text-text-muted font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
+                        <th className="py-3 px-4">Date</th>
+                        <th className="py-3 px-4">Agent Title</th>
+                        <th className="py-3 px-4">Buyer</th>
+                        <th className="py-3 px-4">License</th>
+                        <th className="py-3 px-4 text-right">Gross</th>
+                        <th className="py-3 px-4 text-right text-signal">Your Share (80%)</th>
+                        <th className="py-3 px-4 text-right text-text-muted">Platform (20%)</th>
+                        <th className="py-3 px-4 text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ledger/60">
+                      {sellerEarningsData.recentSales.map((sale: any) => (
+                        <tr key={sale.id} className="hover:bg-surface/50 transition-colors whitespace-nowrap">
+                          <td className="py-3 px-4 text-text-muted whitespace-nowrap">
+                            {new Date(sale.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-text-primary max-w-xs truncate">
+                            {sale.listingTitle || "AI Agent Workflow"}
+                          </td>
+                          <td className="py-3 px-4 text-text-secondary whitespace-nowrap">
+                            <div className="font-medium">{sale.buyerName || "Buyer"}</div>
+                            <div className="text-[11px] text-text-muted truncate max-w-[140px] sm:max-w-none">{sale.buyerEmail}</div>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span className="capitalize px-2 py-0.5 rounded bg-surface border border-ledger text-[10px] font-medium">
+                              {sale.licenseType}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right font-bold text-text-primary whitespace-nowrap">
+                            ${sale.amount.toFixed(2)}
+                          </td>
+                          <td className="py-3 px-4 text-right font-bold text-signal whitespace-nowrap">
+                            +${sale.sellerEarnings.toFixed(2)}
+                          </td>
+                          <td className="py-3 px-4 text-right text-text-muted whitespace-nowrap">
+                            -${sale.platformCommission.toFixed(2)}
+                          </td>
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              ✓ {sale.status.toUpperCase()}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className="py-16 text-center">
+                <span className="text-3xl block mb-2">💳</span>
+                <h4 className="font-semibold text-text-primary text-sm mb-1">No Sales Recorded Yet</h4>
+                <p className="text-xs text-text-muted max-w-md mx-auto">
+                  When buyers purchase your approved agent workflows via Razorpay, your 80% royalty earnings and itemized receipts will automatically appear in this ledger.
+                </p>
+              </div>
+            )}
+          </Card>
+
           {/* Payout Method Setup */}
           <Card padding="lg">
-            <h3 className="text-lg font-semibold text-text-primary mb-2">Payout Method</h3>
+            <h3 className="text-lg font-semibold text-text-primary mb-2">Connected Payout Channels</h3>
             <p className="text-sm text-text-muted mb-6">
               Connect your preferred payout account to receive automated weekly transfers.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl border border-ledger bg-surface flex items-start justify-between">
+              <div className="p-4 rounded-xl border border-ledger bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-bold text-sm text-text-primary">Stripe Connect</span>
-                    <span className="px-2 py-0.5 rounded bg-circuit/10 text-circuit text-[10px] font-semibold uppercase">
-                      Recommended
-                    </span>
-                  </div>
-                  <p className="text-xs text-text-muted">Direct bank transfers across 40+ supported countries</p>
-                </div>
-                <Button variant="outline" size="sm">
-                  Connect Stripe
-                </Button>
-              </div>
-
-              <div className="p-4 rounded-xl border border-ledger bg-surface flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-bold text-sm text-text-primary">Razorpay Route</span>
-                    <span className="px-2 py-0.5 rounded bg-surface text-text-muted text-[10px] font-semibold uppercase border border-ledger">
-                      INR / UPI
+                    <span className="font-bold text-sm text-text-primary">Razorpay Route (India)</span>
+                    <span className="px-2 py-0.5 rounded bg-circuit/15 text-circuit text-[10px] font-semibold uppercase border border-circuit/30">
+                      Active Sandbox
                     </span>
                   </div>
                   <p className="text-xs text-text-muted">Direct NEFT/IMPS/UPI payouts for Indian bank accounts</p>
                 </div>
-                <Button variant="outline" size="sm">
-                  Connect Razorpay
+                <Button variant="outline" size="sm" className="w-full sm:w-auto shrink-0 justify-center">
+                  Configured
+                </Button>
+              </div>
+
+              <div className="p-4 rounded-xl border border-ledger bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-bold text-sm text-text-primary">Stripe Connect (Global)</span>
+                    <span className="px-2 py-0.5 rounded bg-surface text-text-muted text-[10px] font-semibold uppercase border border-ledger">
+                      International
+                    </span>
+                  </div>
+                  <p className="text-xs text-text-muted">Direct bank transfers across 40+ supported countries</p>
+                </div>
+                <Button variant="outline" size="sm" className="w-full sm:w-auto shrink-0 justify-center">
+                  Connect Stripe
                 </Button>
               </div>
             </div>

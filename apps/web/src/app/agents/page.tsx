@@ -281,6 +281,30 @@ function AgentsMarketplaceContent() {
                 padding="none"
                 className="flex flex-col h-full overflow-hidden group border-ledger hover:border-circuit/40 transition-all duration-300"
               >
+                {/* Card Thumbnail / Banner */}
+                <div className="h-44 bg-surface border-b border-ledger relative overflow-hidden group">
+                  {agent.imageUrl ? (
+                    <img
+                      src={agent.imageUrl}
+                      alt={agent.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center relative">
+                      <div className="absolute inset-0 bg-gradient-to-br from-signal/5 to-circuit/5" />
+                      <span className="text-5xl relative z-10">
+                        {agent.category.includes("Sales") ? "💼" : agent.category.includes("Customer") ? "🎧" : agent.category.includes("Marketing") ? "📢" : agent.category.includes("Engineering") ? "⚙️" : agent.category.includes("Data") ? "📊" : "⚡"}
+                      </span>
+                    </div>
+                  )}
+                  {agent.videoUrl && (
+                    <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-void/85 border border-ledger text-[10px] font-semibold text-circuit flex items-center gap-1 shadow-md backdrop-blur-xs">
+                      <span>▶</span>
+                      <span>Demo Video</span>
+                    </div>
+                  )}
+                </div>
+
                 <div className="p-6 flex flex-col flex-1">
                   {/* Top Metadata Badges */}
                   <div className="flex items-center justify-between gap-2 mb-3">
